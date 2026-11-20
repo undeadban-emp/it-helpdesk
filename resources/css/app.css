@@ -1,0 +1,188 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body,
+html {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/*
+ * Design tokens (HSL). Look: deep teal-green brand, soft green-grey neutrals,
+ * white cards on a light canvas, dark green-black sidebar, small 5px corners.
+ *   brand 600 #187f65 · canvas #f7f8f7 · border #e4e7e5 · text #1e211f · sidebar #14201c
+ */
+@layer base {
+    :root {
+        --background: 120 7% 97%; /* page canvas */
+        --foreground: 140 5% 12%;
+        --card: 0 0% 100%;
+        --card-foreground: 140 5% 12%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 140 5% 12%;
+        --primary: 165 68% 30%; /* #187f65 */
+        --primary-foreground: 0 0% 100%;
+        --secondary: 150 7% 94%;
+        --secondary-foreground: 140 5% 12%;
+        --muted: 150 7% 94%;
+        --muted-foreground: 144 4% 48%;
+        --accent: 158 61% 96%; /* brand 50 */
+        --accent-foreground: 166 67% 24%;
+        --destructive: 1 51% 46%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 140 7% 90%;
+        --input: 135 6% 85%;
+        --ring: 165 68% 30%;
+        --chart-1: 165 68% 30%;
+        --chart-2: 33 88% 48%;
+        --chart-3: 205 47% 46%;
+        --chart-4: 155 68% 37%;
+        --chart-5: 1 51% 56%;
+        --radius: 0.3125rem; /* 5px */
+        --sidebar-background: 160 23% 10%; /* #14201c */
+        --sidebar-foreground: 150 8% 72%;
+        --sidebar-primary: 165 68% 30%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 158 23% 14%; /* #1b2b25 */
+        --sidebar-accent-foreground: 0 0% 100%;
+        --sidebar-border: 160 10% 18%;
+        --sidebar-ring: 162 43% 50%;
+    }
+
+    .dark {
+        --background: 160 14% 6%;
+        --foreground: 140 8% 94%;
+        --card: 160 13% 9%;
+        --card-foreground: 140 8% 94%;
+        --popover: 160 13% 9%;
+        --popover-foreground: 140 8% 94%;
+        --primary: 162 43% 50%; /* brand 400 */
+        --primary-foreground: 160 23% 8%;
+        --secondary: 160 10% 14%;
+        --secondary-foreground: 140 8% 94%;
+        --muted: 160 10% 13%;
+        --muted-foreground: 144 5% 62%;
+        --accent: 162 30% 14%;
+        --accent-foreground: 158 50% 85%;
+        --destructive: 1 60% 55%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 160 9% 17%;
+        --input: 160 9% 20%;
+        --ring: 162 43% 50%;
+        --chart-1: 162 43% 50%;
+        --chart-2: 33 88% 55%;
+        --chart-3: 205 50% 60%;
+        --chart-4: 155 50% 50%;
+        --chart-5: 1 60% 60%;
+        --sidebar-background: 160 20% 5%;
+        --sidebar-foreground: 150 8% 70%;
+        --sidebar-primary: 162 43% 50%;
+        --sidebar-primary-foreground: 160 23% 8%;
+        --sidebar-accent: 160 15% 11%;
+        --sidebar-accent-foreground: 0 0% 100%;
+        --sidebar-border: 160 10% 14%;
+        --sidebar-ring: 162 43% 50%;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+}
+
+/* Auth pages (login / sign up): small uppercase labels and icons inside inputs. */
+@layer components {
+    .auth-label {
+        @apply text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase;
+    }
+
+    .auth-icon {
+        @apply pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground;
+    }
+}
+
+/*
+ * Shared building blocks (same look as the design reference):
+ *   .surface-card  white card, subtle border, soft shadow, 5px corners
+ *   .page-title / .page-subtitle   21px bold title + 12.5px grey line under it
+ *   .data-table    uppercase 11px headings, 13px rows, row hover
+ *   .badge-soft    soft-coloured 11px bold pill with a dot (+ .badge-success, -warning, ...)
+ *   .header-icon-btn  square icon button for the top bar
+ */
+@layer components {
+    .surface-card {
+        @apply rounded-lg border border-border bg-card shadow-sm;
+    }
+
+    .page-title {
+        @apply text-[21px] leading-tight font-bold tracking-tight text-foreground;
+    }
+
+    .page-subtitle {
+        @apply mt-1 text-[12.5px] text-muted-foreground;
+    }
+
+    .card-title {
+        @apply text-[15px] font-bold tracking-tight text-foreground;
+    }
+
+    .data-table {
+        @apply w-full border-collapse;
+    }
+    .data-table th {
+        @apply border-b border-border px-3 py-2.5 text-left text-[11px] font-semibold tracking-[0.04em] whitespace-nowrap text-muted-foreground uppercase;
+    }
+    .data-table td {
+        @apply border-b border-border px-3 py-[0.7rem] align-middle text-[13px];
+    }
+    .data-table tbody tr:last-child td {
+        @apply border-b-0;
+    }
+    .data-table tbody tr:hover td {
+        @apply bg-muted/70;
+    }
+
+    .badge-soft {
+        @apply inline-flex items-center gap-[0.3rem] rounded-[5px] px-[0.55rem] py-[0.15rem] text-[11px] font-bold whitespace-nowrap;
+    }
+    .badge-soft::before {
+        content: '';
+        @apply size-1.5 shrink-0 rounded-full bg-current;
+    }
+    .badge-soft.no-dot::before {
+        content: none;
+    }
+    .badge-primary {
+        @apply bg-[#effaf6] text-[#146553] dark:bg-[#187f65]/20 dark:text-[#7ed0b4];
+    }
+    .badge-success {
+        @apply bg-[#ecfaf3] text-[#106a3f] dark:bg-[#16814d]/20 dark:text-[#6ed09e];
+    }
+    .badge-warning {
+        @apply bg-[#fdf6e9] text-[#93630f] dark:bg-[#b87c1c]/20 dark:text-[#efbb5c];
+    }
+    .badge-danger {
+        @apply bg-[#fceeee] text-[#8f2e2c] dark:bg-[#b33d3a]/25 dark:text-[#e68280];
+    }
+    .badge-info {
+        @apply bg-[#eef4fa] text-[#235071] dark:bg-[#2e6690]/25 dark:text-[#75a9d4];
+    }
+    .badge-violet {
+        @apply bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300;
+    }
+    .badge-accent {
+        @apply bg-[#fff8ec] text-[#a15220] dark:bg-[#e8830f]/20 dark:text-[#febd54];
+    }
+    .badge-neutral {
+        @apply bg-[#eff1f0] text-[#454b46] dark:bg-white/10 dark:text-[#c0c6c2];
+    }
+
+    .header-icon-btn {
+        @apply inline-flex size-[2.375rem] items-center justify-center rounded-[5px] text-[#5a625c] transition-colors hover:bg-muted hover:text-foreground active:scale-95 dark:text-muted-foreground;
+    }
+}

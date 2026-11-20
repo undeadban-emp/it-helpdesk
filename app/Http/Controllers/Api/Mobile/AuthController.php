@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Api\Mobile;
+
+use App\Enums\TicketPriority;
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\User;
+use App\Support\MobileTicketPresenter;
+use App\Support\OfficeDirectory;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/** Token login for the Android app (Sanctum personal access tokens). */
+class AuthController extends Controller
+{
+    public function __construct(private MobileTicketPresenter $present) {}
+
+    public function login(Request $request): JsonResponse
+    {
+        $request->merge(['username' => Str::lower(trim((string) $request->input('username')))]);
+        $data = $request->validate([
+            'username' => ['required', 'string', 'max:30'],
+            'password' => ['required', 'string'],
+            'device_name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $key = 'mobile-login:'.$data['username'].'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            throw ValidationException::withMessages([
+                'username' => trans('auth.throttle', ['seconds' => RateLimiter::availableIn($key), 'minutes' => ceil(RateLimiter::availableIn($key) / 60)]),
+            ]);
+        }
+
+        $user = User::where('username', $data['username'])->first();
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            RateLimiter::hit($key);
+            throw ValidationException::withMessages(['username' => trans('auth.failed')]);
+        }
+        RateLimiter::clear($key);
+
+        $token = $user->createToken($data['device_name'] ?? 'android')->plainTextToken;
+
+        return response()->json(['token' => $token, 'user' => $this->present->user($user)]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()?->delete();
+
+        return response()->json(['message' => 'Logged out.']);
+    }
+
+    /** Current user + app settings. Called on every app start. */
+    public function me(Request $request): JsonResponse
+    {
+        return response()->json([
+            'user' => $this->present->user($request->user()->fresh()),
+        ]);
+    }
+
+    /** Lists needed by the New Ticket and status forms. */
+    public function meta(Request $request, OfficeDirectory $offices): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'offices' => $offices->all(),
+            'categories' => Category::active()->get(['id', 'name', 'description', 'default_priority']),
+            'priorities' => TicketPriority::options(),
+            'defaults' => ['office_code' => $user->office_code, 'contact_phone' => $user->phone],
+            'office_locked' => ! $user->isStaff(),
+        ]);
+    }
+}
