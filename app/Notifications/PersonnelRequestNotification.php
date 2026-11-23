@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\PersonnelRequest;
+use App\Notifications\Concerns\SendsRealtime;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -14,6 +15,7 @@ use Illuminate\Notifications\Notification;
 abstract class PersonnelRequestNotification extends Notification
 {
     use Queueable;
+    use SendsRealtime; // database + mail + WebSocket (instant pop-up with sound)
 
     public function __construct(public PersonnelRequest $request) {}
 
@@ -24,11 +26,6 @@ abstract class PersonnelRequestNotification extends Notification
     protected function kind(): string
     {
         return 'event';
-    }
-
-    public function via(object $notifiable): array
-    {
-        return empty($notifiable->email) ? ['database'] : ['database', 'mail'];
     }
 
     public function toArray(object $notifiable): array

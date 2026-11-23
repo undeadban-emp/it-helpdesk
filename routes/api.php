@@ -24,6 +24,9 @@ Route::prefix('mobile')->name('api.mobile.')->group(function () {
     Route::middleware(['auth:sanctum', 'throttle:240,1'])->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('me', [AuthController::class, 'me'])->name('me');
+        // Real-time alerts: authorise the app's private WebSocket channel with its bearer token.
+        Route::post('broadcasting/auth', fn (\Illuminate\Http\Request $request) => \Illuminate\Support\Facades\Broadcast::auth($request))
+            ->name('broadcasting.auth');
         Route::get('meta', [AuthController::class, 'meta'])->name('meta');
         Route::get('home', HomeController::class)->name('home');
 

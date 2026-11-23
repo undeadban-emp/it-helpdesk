@@ -195,6 +195,35 @@ class MobileApiTest extends TestCase
             ->assertJsonStructure(['upcoming']);
     }
 
+    public function test_realtime_settings_and_private_channel_auth(): void
+    {
+        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => [
+            'driver' => 'reverb', 'key' => 'app-key', 'secret' => 'app-secret', 'app_id' => '1',
+            'options' => ['host' => 'ws.example.test', 'port' => 443, 'scheme' => 'https', 'useTLS' => true],
+        ]]);
+        app(\Illuminate\Broadcasting\BroadcastManager::class)->forgetDrivers();
+        require base_path('routes/channels.php'); // register channel rules on the reverb driver
+
+        Sanctum::actingAs($this->requester);
+        $this->getJson(route('api.mobile.me'))->assertOk()
+            ->assertJsonPath('realtime.key', 'app-key')
+            ->assertJsonPath('realtime.host', 'ws.example.test')
+            ->assertJsonPath('realtime.port', 443)
+            ->assertJsonPath('realtime.scheme', 'https');
+
+        // Own channel: signed; someone else's: refused.
+        $this->postJson(route('api.mobile.broadcasting.auth'), ['socket_id' => '123.456', 'channel_name' => 'private-App.Models.User.'.$this->requester->id])
+            ->assertOk()->assertJsonStructure(['auth']);
+        $this->postJson(route('api.mobile.broadcasting.auth'), ['socket_id' => '123.456', 'channel_name' => 'private-App.Models.User.999999'])
+            ->assertForbidden();
+    }
+
+    public function test_realtime_is_null_when_broadcasting_is_off(): void
+    {
+        Sanctum::actingAs($this->requester);
+        $this->getJson(route('api.mobile.me'))->assertOk()->assertJsonPath('realtime', null);
+    }
+
     public function test_requester_cannot_use_technician_endpoints(): void
     {
         $ticket = $this->fileTicket();

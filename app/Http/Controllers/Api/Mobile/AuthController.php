@@ -61,7 +61,29 @@ class AuthController extends Controller
     {
         return response()->json([
             'user' => $this->present->user($request->user()->fresh()),
+            'realtime' => self::realtime(),
         ]);
+    }
+
+    /**
+     * WebSocket (Laravel Reverb, Pusher protocol) settings for instant alerts, or null when
+     * broadcasting is off. The app joins private-App.Models.User.{id}, authorising through
+     * POST /api/mobile/broadcasting/auth with its bearer token.
+     */
+    public static function realtime(): ?array
+    {
+        if (config('broadcasting.default') !== 'reverb' || ! config('broadcasting.connections.reverb.key')) {
+            return null;
+        }
+        $o = config('broadcasting.connections.reverb.options');
+
+        return [
+            'key' => config('broadcasting.connections.reverb.key'),
+            'host' => $o['host'] ?? null,
+            'port' => (int) ($o['port'] ?? 443),
+            'scheme' => $o['scheme'] ?? 'https',
+            'auth_url' => route('api.mobile.broadcasting.auth'),
+        ];
     }
 
     /** Lists needed by the New Ticket and status forms. */

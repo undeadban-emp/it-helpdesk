@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Ticket;
+use App\Notifications\Concerns\SendsRealtime;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -15,6 +16,7 @@ use Illuminate\Notifications\Notification;
 abstract class HelpdeskNotification extends Notification
 {
     use Queueable;
+    use SendsRealtime; // database + mail + WebSocket (instant pop-up with sound)
 
     public function __construct(public Ticket $ticket) {}
 
@@ -26,11 +28,6 @@ abstract class HelpdeskNotification extends Notification
 
     /** Icon key for the bell list: new | assigned | status | comment | trip | released | resolved. */
     abstract protected function kind(): string;
-
-    public function via(object $notifiable): array
-    {
-        return empty($notifiable->email) ? ['database'] : ['database', 'mail'];
-    }
 
     public function toArray(object $notifiable): array
     {

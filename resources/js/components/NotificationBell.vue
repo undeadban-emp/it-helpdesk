@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { timeAgo } from '@/lib/helpdesk';
 import { getJson, postJson } from '@/lib/http';
+import { alertUser, desktopAlertsPermission, enableDesktopAlerts, REALTIME_EVENT, subscribeToAlerts } from '@/lib/realtime';
 import type { SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Bell, Car, CheckCircle2, Inbox, MessageSquare, RefreshCw, Undo2, UserCheck, X } from 'lucide-vue-next';
@@ -70,8 +71,8 @@ function rememberSeen(ids: string[]) {
     }
 }
 
-async function refresh() {
-    if (document.visibilityState === 'hidden') return; // resumes when the tab is shown again
+async function refresh(force = false) {
+    if (!force && document.visibilityState === 'hidden') return; // resumes when the tab is shown again
     try {
         const data = await getJson<{ version: string; unread: number; items: Item[] }>(route('notifications.feed'));
         reloadIfChanged(data.version, page.component);
@@ -82,6 +83,8 @@ async function refresh() {
         if (!firstEverLoad) {
             const fresh = data.items.filter((i) => !i.read && !seen.has(i.id));
             fresh.slice(0, 3).forEach(showToast);
+            // Chime + desktop pop-up (once per alert, also when it already came over the WebSocket).
+            fresh.slice(0, 3).forEach((i) => alertUser({ id: i.id, title: i.title, body: i.body, ticket_no: i.ticket_no }));
         }
 
         rememberSeen(data.items.map((i) => i.id));
@@ -120,14 +123,26 @@ const badge = computed(() => (unread.value > 99 ? '99+' : String(unread.value)))
 
 let timer: ReturnType<typeof setInterval> | undefined;
 const onVisible = () => document.visibilityState === 'visible' && refresh();
+// An alert arrived over the WebSocket: refresh the bell right away (the chime already played).
+const onRealtime = () => refresh(true);
+
+// Desktop pop-ups need the user's permission once (asked from a click).
+const desktopPermission = ref(desktopAlertsPermission());
+async function askDesktopAlerts() {
+    desktopPermission.value = await enableDesktopAlerts();
+}
+
 onMounted(() => {
+    subscribeToAlerts(page.props.auth.user?.id);
     refresh();
     timer = setInterval(refresh, POLL_MS);
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener(REALTIME_EVENT, onRealtime);
 });
 onBeforeUnmount(() => {
     clearInterval(timer);
     document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener(REALTIME_EVENT, onRealtime);
 });
 </script>
 
@@ -171,6 +186,15 @@ onBeforeUnmount(() => {
                 </li>
             </ul>
             <p v-else class="px-4 py-10 text-center text-sm text-muted-foreground">{{ loaded ? 'No notifications yet.' : 'Loading…' }}</p>
+            <!-- Desktop pop-ups with sound when the helpdesk tab is in the background -->
+            <div v-if="desktopPermission === 'default'" class="border-t px-4 py-2.5">
+                <button type="button" class="text-xs font-semibold text-primary hover:underline" @click="askDesktopAlerts">
+                    Turn on desktop alerts (pop-up + sound)
+                </button>
+            </div>
+            <p v-else-if="desktopPermission === 'denied'" class="border-t px-4 py-2.5 text-[11.5px] text-muted-foreground">
+                Desktop alerts are blocked in this browser. Allow notifications for this site to get pop-ups.
+            </p>
         </DropdownMenuContent>
     </DropdownMenu>
 

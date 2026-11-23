@@ -205,16 +205,26 @@ flutter build apk --release
 ```
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is signed with the debug key for now; add a real keystore before wide rollout.
 
-**Releasing a new version:**
+**Releasing a new version:** (always follow; history and notes are in `mobile/RELEASES.md`, read it first)
 1. Bump `version: X.Y.Z+N` in `mobile/pubspec.yaml`. `N` is the versionCode.
-2. Build the APK.
-3. Upload it in Admin → Android App with the same name `X.Y.Z` and code `N`.
+2. Run `mobileelease.ps1` (optionally `-BaseUrl http://10.25.1.72:8000`). It builds and saves `mobile/releases/it-helpdesk-vX.Y.Z-buildN.apk` (APKs are git-ignored).
+3. Add the release (row + notes) to `mobile/RELEASES.md`.
+4. Upload it in Admin → Android App with the same name `X.Y.Z` and code `N`. The live server's PHP/nginx limits must allow ~52 MB (see `mobile/RELEASES.md` → Upload checklist).
+5. The app is its own git repo (`mobile/`, remote `it-helpdesk-app`); the main repo ignores `/mobile`.
 
 **Backend for the app:** `routes/api.php` → `/api/mobile/*`, served by `app/Http/Controllers/Api/Mobile/*`.
 - **Auth:** Sanctum personal access tokens. `POST /api/mobile/login` with `{username, password}` returns `{token, user}`.
 - **Responses:** JSON is shaped by `app/Support/MobileTicketPresenter.php`. Every ticket action returns `{message, ticket}`, so the app redraws from that one response.
 - **Shared logic:** ticket actions go through `app/Services/TicketWorkflow.php` (create, comment, transition, applyStatus/resolve, itemArrived, accept, release, backjob), which the web controllers use too. Change behaviour there, not in the controllers.
 - **Tests:** `tests/Feature/MobileApiTest.php`.
+
+## Real-time alerts (Laravel Reverb WebSockets)
+New tickets/requests and every update pop up instantly **with sound** on the website and the phone.
+- **Server:** `php artisan reverb:start` (Pusher protocol, `.env` `REVERB_*` + `VITE_REVERB_*`, `BROADCAST_CONNECTION=reverb`). In production run it under supervisor/systemd and proxy `wss://host/app` + `/apps` → `127.0.0.1:8080` in nginx; rebuild assets after setting the `VITE_REVERB_*` values.
+- **Backend:** `HelpdeskNotification` / `PersonnelRequestNotification` use `Notifications\Concerns\SendsRealtime`: database (+ mail) + `Channels\SafeBroadcastChannel` (sent with `onConnection('sync')`, so no queue worker; if Reverb is down it only logs, never breaks the action). Private channel `App.Models.User.{id}` (`routes/channels.php`). Payload = the bell data (`id`, `title`, `body`, `ticket_no`/`request_no`, `url`).
+- **Website:** `resources/js/lib/realtime.ts` (Echo, chime via Web Audio, desktop `Notification` when the tab is hidden), used by `NotificationBell.vue`; polling every 5 s remains the fallback. Echo is configured in `app.ts` only when `VITE_REVERB_APP_KEY` is set.
+- **App:** `GET /api/mobile/me` returns `realtime` `{key, host, port, scheme, auth_url}` (null when off); channel auth `POST /api/mobile/broadcasting/auth` (bearer). `mobile/lib/realtime/`: `pusher_client.dart` (pure-Dart Pusher client, reconnect/back-off), `alerts.dart` (`flutter_local_notifications`, high-importance channel `helpdesk_alerts`, tap opens ticket/request), `realtime_service.dart` (`flutter_foreground_task` service, type `remoteMessaging`, permanent "Connected" notification, restarts on boot). Started by `Session` after sign-in, stopped on sign-out.
+- **Tests:** `NotificationTest` (realtime payload, Reverb outage), `MobileApiTest` (realtime settings, channel auth). `phpunit.xml` sets `BROADCAST_CONNECTION=null`.
 
 ## Android app updates
 - **Storage:** releases live in the `app_releases` table. Files are at `storage/app/private/app-releases/`.

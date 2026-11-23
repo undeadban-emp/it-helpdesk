@@ -192,7 +192,36 @@ class NotificationTest extends TestCase
         $withEmail = User::factory()->admin()->create(['email' => 'boss@example.com']);
         $ticket = $this->file();
 
-        $this->assertSame(['database', 'mail'], (new \App\Notifications\NewTicketSubmitted($ticket))->via($withEmail));
-        $this->assertSame(['database'], (new \App\Notifications\NewTicketSubmitted($ticket))->via($this->admin));
+        $ws = \App\Notifications\Channels\SafeBroadcastChannel::class;
+        $this->assertSame(['database', 'mail', $ws], (new \App\Notifications\NewTicketSubmitted($ticket))->via($withEmail));
+        $this->assertSame(['database', $ws], (new \App\Notifications\NewTicketSubmitted($ticket))->via($this->admin));
+    }
+
+    public function test_realtime_message_carries_the_bell_data_and_is_sent_immediately(): void
+    {
+        $ticket = $this->file();
+        $n = new \App\Notifications\NewTicketSubmitted($ticket);
+        $n->id = 'abc-123';
+
+        $msg = $n->toBroadcast($this->admin);
+
+        $this->assertSame('abc-123', $msg->data['id']);
+        $this->assertSame($ticket->ticket_no, $msg->data['ticket_no']);
+        $this->assertArrayHasKey('title', $msg->data);
+        $this->assertSame('sync', $msg->connection); // no queue worker needed
+    }
+
+    public function test_a_reverb_outage_never_breaks_filing_a_ticket(): void
+    {
+        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => [
+            'driver' => 'reverb', 'key' => 'k', 'secret' => 's', 'app_id' => '1',
+            'options' => ['host' => '127.0.0.1', 'port' => 1, 'scheme' => 'http', 'useTLS' => false],
+        ]]);
+        \Illuminate\Support\Facades\Notification::swap(app(\Illuminate\Notifications\ChannelManager::class));
+
+        $ticket = $this->file(); // dispatchers are notified; the WebSocket call fails quietly
+
+        $this->assertNotNull($ticket->id);
+        $this->assertGreaterThan(0, \Illuminate\Support\Facades\DB::table('notifications')->count());
     }
 }
