@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Mobile;
 
 use App\Enums\TicketPriority;
 use App\Http\Controllers\Controller;
+use App\Services\CategorySync;
 use App\Models\Category;
 use App\Models\User;
 use App\Support\MobileTicketPresenter;
@@ -64,13 +65,15 @@ class AuthController extends Controller
     }
 
     /** Lists needed by the New Ticket and status forms. */
-    public function meta(Request $request, OfficeDirectory $offices): JsonResponse
+    public function meta(Request $request, OfficeDirectory $offices, CategorySync $categories): JsonResponse
     {
         $user = $request->user();
+        // Categories come from Accomplishment (is_online = 1); refresh them at most every 10 minutes.
+        $categories->syncIfStale();
 
         return response()->json([
             'offices' => $offices->all(),
-            'categories' => Category::active()->get(['id', 'name', 'description', 'default_priority']),
+            'categories' => Category::active()->forTickets()->get(['id', 'name', 'description', 'default_priority']),
             'priorities' => TicketPriority::options(),
             'defaults' => ['office_code' => $user->office_code, 'contact_phone' => $user->phone],
             'office_locked' => ! $user->isStaff(),

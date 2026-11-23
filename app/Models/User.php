@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Enums\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use Auditable, HasApiTokens, HasFactory, Notifiable;
 
     /**
      * Role is deliberately NOT fillable — only admins change it, explicitly.
@@ -30,6 +31,7 @@ class User extends Authenticatable
         'office_code',
         'phone',
         'employee_id',
+        'accomplishment_user_id',
     ];
 
     /** @var list<string> */
@@ -63,6 +65,12 @@ class User extends Authenticatable
     public function activeTicketCount(): int
     {
         return $this->assignedTickets()->open()->count();
+    }
+
+    /** Readable name in the audit log. */
+    public function auditLabel(): string
+    {
+        return "{$this->name} (@{$this->username})";
     }
 
     public function isStaff(): bool

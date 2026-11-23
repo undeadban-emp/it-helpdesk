@@ -33,6 +33,7 @@ class Ticket extends Model
             'status' => TicketStatus::class,
             'due_at' => 'datetime',
             'accepted_at' => 'datetime',
+            'accomplishment_id' => 'integer',
             'resolved_at' => 'datetime',
             'closed_at' => 'datetime',
         ];

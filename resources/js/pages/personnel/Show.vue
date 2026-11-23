@@ -66,7 +66,7 @@ interface RequestDetail {
     decision: { by: string | null; at: string; note: string | null } | null;
     completed_at: string | null;
     memo: { name: string; url: string } | null;
-    personnel: { id: number; name: string; phone: string | null }[];
+    personnel: { id: number; name: string; phone: string | null; accomplishment?: { id: number | null; error: string | null } | null }[];
     timeline: TimelineItem[];
     can: { comment: boolean; decide: boolean; assign: boolean; complete: boolean; cancel: boolean };
     staff: StaffOption[];
@@ -302,9 +302,18 @@ const timelineText = (t: TimelineItem) => {
                         <span class="text-xs font-normal text-muted-foreground">{{ r.personnel.length }} / {{ r.personnel_count }}</span>
                     </h2>
                     <ul v-if="r.personnel.length" class="space-y-1.5">
-                        <li v-for="p in r.personnel" :key="p.id" class="flex items-center justify-between gap-2 text-sm">
-                            <span class="flex items-center gap-1.5"><UserCheck class="size-4 text-emerald-600" /> {{ p.name }}</span>
-                            <a v-if="p.phone" :href="`tel:${p.phone}`" class="text-xs text-primary hover:underline">{{ p.phone }}</a>
+                        <li v-for="p in r.personnel" :key="p.id" class="text-sm">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="flex items-center gap-1.5"><UserCheck class="size-4 text-emerald-600" /> {{ p.name }}</span>
+                                <a v-if="p.phone" :href="`tel:${p.phone}`" class="text-xs text-primary hover:underline">{{ p.phone }}</a>
+                            </div>
+                            <!-- IT staff only: recorded in the Accomplishment system when the request is completed -->
+                            <p v-if="p.accomplishment && r.status.value === 'completed'" class="pl-5.5 mt-0.5 text-[11.5px]">
+                                <span v-if="p.accomplishment.id" class="text-primary">Accomplishment: recorded (#{{ p.accomplishment.id }})</span>
+                                <span v-else-if="p.accomplishment.error" class="text-amber-700 dark:text-amber-400"
+                                    >Accomplishment: {{ p.accomplishment.error }}</span
+                                >
+                            </p>
                         </li>
                     </ul>
                     <p v-else class="text-sm text-muted-foreground">

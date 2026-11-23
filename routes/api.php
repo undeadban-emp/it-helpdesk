@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AppVersionController;
 use App\Http\Controllers\Api\Mobile\AuthController;
+use App\Http\Controllers\Api\Mobile\HomeController;
 use App\Http\Controllers\Api\Mobile\NotificationController;
 use App\Http\Controllers\Api\Mobile\PersonnelRequestController;
 use App\Http\Controllers\Api\Mobile\TechnicianController;
@@ -24,6 +25,7 @@ Route::prefix('mobile')->name('api.mobile.')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('me', [AuthController::class, 'me'])->name('me');
         Route::get('meta', [AuthController::class, 'meta'])->name('meta');
+        Route::get('home', HomeController::class)->name('home');
 
         Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
         Route::post('tickets', [TicketController::class, 'store'])->name('tickets.store');

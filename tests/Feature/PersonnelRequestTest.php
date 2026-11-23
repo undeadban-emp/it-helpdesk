@@ -19,6 +19,8 @@ class PersonnelRequestTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $eventTypeId;
+
     private User $requester;
 
     private User $dispatcher;
@@ -26,6 +28,7 @@ class PersonnelRequestTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->eventTypeId = $this->eventType();
         Notification::fake();
         Storage::fake('local');
         $this->requester = User::factory()->create(['office_code' => '10062']);
@@ -37,7 +40,7 @@ class PersonnelRequestTest extends TestCase
         return array_merge([
             'office_code' => '10062',
             'title' => 'Data Privacy Seminar',
-            'event_type' => 'seminar',
+            'event_type' => $this->eventTypeId,
             'venue' => 'Social Hall',
             'starts_at' => now()->addDays(3)->setTime(8, 0)->format('Y-m-d\TH:i'),
             'ends_at' => now()->addDays(3)->setTime(12, 0)->format('Y-m-d\TH:i'),

@@ -17,7 +17,8 @@ class TechnicianController extends Controller
     {
         $user = $request->user();
         abort_unless($user->isTechnician(), 403);
-        $skillIds = $user->skills()->pluck('categories.id');
+        // Skills on hidden categories (e.g. replaced by Accomplishment categories) don't count.
+        $skillIds = $user->skills()->where('categories.is_active', true)->pluck('categories.id');
 
         // Technicians with no skills set see every category.
         $pool = Ticket::inPool()

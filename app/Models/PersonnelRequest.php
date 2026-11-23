@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PersonnelRequest extends Model
 {
     protected $fillable = [
-        'requester_id', 'office_code', 'title', 'event_type', 'venue', 'starts_at', 'ends_at',
+        'requester_id', 'office_code', 'title', 'event_type', 'category_id', 'venue', 'starts_at', 'ends_at',
         'personnel_count', 'roles_needed', 'equipment', 'equipment_other', 'purpose',
         'contact_name', 'contact_phone', 'memo_path', 'memo_original_name', 'status',
     ];
@@ -24,6 +24,7 @@ class PersonnelRequest extends Model
         return [
             'requester_id' => 'integer',
             'decided_by' => 'integer',
+            'category_id' => 'integer',
             'personnel_count' => 'integer',
             'roles_needed' => 'array',
             'equipment' => 'array',
@@ -64,10 +65,24 @@ class PersonnelRequest extends Model
     }
 
     /** IT staff assigned to this event. */
+    /** Event type (Accomplishment category, is_online = 2). Old requests use event_type keys instead. */
+    public function category(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /** "Seminar" — the category name, or the old fixed label. */
+    public function eventTypeLabel(): string
+    {
+        return $this->category?->name
+            ?? \App\Support\PersonnelRequestOptions::label(\App\Support\PersonnelRequestOptions::EVENT_TYPES, $this->event_type)
+            ?? '—';
+    }
+
     public function personnel(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'personnel_request_assignments')
-            ->withPivot('assigned_by')
+            ->withPivot('assigned_by', 'accomplishment_id', 'accomplishment_error')
             ->withTimestamps();
     }
 

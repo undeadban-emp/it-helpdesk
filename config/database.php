@@ -114,18 +114,33 @@ return [
             'options' => extension_loaded('pdo_sqlsrv') ? [PDO::SQLSRV_ATTR_FETCHES_NUMERIC_TYPE => true] : [],
         ],
 
-        // Existing payroll database — READ-ONLY source of offices (dbo.Office).
+        // DTRPayroll on ITU-SERVER — READ-ONLY source of offices and employees.
         'dtr_payroll' => [
             'driver' => 'sqlsrv',
-            'host' => env('DTR_DB_HOST', env('DB_HOST', 'localhost')),
+            'host' => env('DTR_DB_HOST', 'ITU-SERVER'),
             'port' => env('DTR_DB_PORT', '1433'),
             'database' => env('DTR_DB_DATABASE', 'DTRPayroll'),
-            'username' => env('DTR_DB_USERNAME'),
-            'password' => env('DTR_DB_PASSWORD'),
+            'username' => env('DTR_DB_USERNAME', 'sa'),
+            'password' => env('DTR_DB_PASSWORD', ''),
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
-            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+            'trust_server_certificate' => env('DTR_DB_TRUST_SERVER_CERTIFICATE', 'true'),
+        ],
+
+        // Accomplishment on ITU-SERVER: READ-ONLY source of ticket categories
+        // (categories.is_online = 1 appear in New Ticket; see App\Services\CategorySync).
+        'accomplishment' => [
+            'driver' => 'sqlsrv',
+            'host' => env('ACCOMPLISHMENT_DB_HOST', 'ITU-SERVER'),
+            'port' => env('ACCOMPLISHMENT_DB_PORT', '1433'),
+            'database' => env('ACCOMPLISHMENT_DB_DATABASE', 'Accomplishment'),
+            'username' => env('ACCOMPLISHMENT_DB_USERNAME'),
+            'password' => env('ACCOMPLISHMENT_DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'trust_server_certificate' => env('ACCOMPLISHMENT_DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
 
     ],

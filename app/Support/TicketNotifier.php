@@ -23,7 +23,7 @@ class TicketNotifier
     {
         $technicians = User::where('role', Role::Technician->value)
             ->where(fn ($q) => $q
-                ->whereDoesntHave('skills')
+                ->whereDoesntHave('skills', fn ($s) => $s->where('categories.is_active', true))
                 ->orWhereHas('skills', fn ($s) => $s->where('categories.id', $ticket->category_id)))
             ->get();
 
@@ -42,7 +42,7 @@ class TicketNotifier
     {
         $technicians = User::where('role', Role::Technician->value)
             ->where(fn ($q) => $q
-                ->whereDoesntHave('skills')
+                ->whereDoesntHave('skills', fn ($s) => $s->where('categories.is_active', true))
                 ->orWhereHas('skills', fn ($s) => $s->where('categories.id', $backjob->category_id)))
             ->get();
 

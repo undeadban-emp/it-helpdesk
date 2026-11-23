@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 class TicketWorkflow
 {
-    public function __construct(private TicketNotifier $notifier) {}
+    public function __construct(private TicketNotifier $notifier, private AccomplishmentPublisher $accomplishments) {}
 
     /**
      * @param  array<string, mixed>  $data  validated StoreTicketRequest data
@@ -127,6 +127,9 @@ class TicketWorkflow
             $ticket->forceFill(['findings' => $findings, 'solution' => $solution]);
             $ticket->changeStatus(TicketStatus::Resolved, $user, "Issue found: {$findings}\nSolution: {$solution}");
         });
+
+        // Record it in the Accomplishment system for the technician (never throws; retried if it fails).
+        $this->accomplishments->publish($ticket->fresh());
 
         $this->notifier->otherSide($ticket, $user, new TicketStatusChanged($ticket, $user, "Solution: {$solution}"));
     }

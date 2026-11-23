@@ -18,7 +18,7 @@ class PersonnelRequestPresenter
             'id' => $r->id,
             'request_no' => $r->request_no,
             'title' => $r->title,
-            'event_type' => ['value' => $r->event_type, 'label' => PersonnelRequestOptions::label(PersonnelRequestOptions::EVENT_TYPES, $r->event_type)],
+            'event_type' => ['value' => $r->category_id !== null ? (string) $r->category_id : $r->event_type, 'label' => $r->eventTypeLabel()],
             'office' => $this->offices->name($r->office_code) ?? $r->office_code,
             'venue' => $r->venue,
             'starts_at' => $r->starts_at?->toIso8601String(),
@@ -34,7 +34,7 @@ class PersonnelRequestPresenter
     /** @param  string  $memoRoute  route name that streams the memo (web or API) */
     public function detail(PersonnelRequest $r, User $viewer, string $memoRoute): array
     {
-        $r->load(['requester:id,name,username,email,phone', 'decider:id,name', 'personnel:id,name,phone', 'updates.user:id,name,role']);
+        $r->load(['requester:id,name,username,email,phone', 'decider:id,name', 'personnel:id,name,phone', 'updates.user:id,name,role', 'category:id,name']);
         $canAssign = $viewer->can('assign', $r);
 
         return [
@@ -53,7 +53,15 @@ class PersonnelRequestPresenter
             ] : null,
             'completed_at' => $r->completed_at?->toIso8601String(),
             'memo' => $r->memo_path ? ['name' => $r->memo_original_name, 'url' => route($memoRoute, $r)] : null,
-            'personnel' => $r->personnel->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'phone' => $u->phone])->values(),
+            'personnel' => $r->personnel->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'phone' => $u->phone,
+                // IT staff only: recorded in Accomplishment when the request is completed.
+                'accomplishment' => $viewer->isStaff()
+                    ? ['id' => $u->pivot->accomplishment_id, 'error' => $u->pivot->accomplishment_error]
+                    : null,
+            ])->values(),
             'timeline' => $r->updates->map(fn (PersonnelRequestUpdate $u) => [
                 'id' => $u->id,
                 'type' => $u->type,

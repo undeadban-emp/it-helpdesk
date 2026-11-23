@@ -20,6 +20,7 @@ interface Row {
     role: LabelValue;
     office: string | null;
     open_tickets: number;
+    accomplishment_linked: boolean;
 }
 
 const props = defineProps<{
@@ -124,7 +125,10 @@ const remove = (u: Row) => {
                                 <td>
                                     <span :class="['badge-soft', roleTone[u.role.value]]">{{ u.role.label }}</span>
                                     <div v-if="u.role.value !== 'requester'" class="mt-1 text-[11px] text-muted-foreground">
-                                        {{ u.open_tickets }} open
+                                        {{ u.open_tickets }} open ·
+                                        <span :class="u.accomplishment_linked ? 'text-primary' : 'text-amber-700 dark:text-amber-400'">
+                                            {{ u.accomplishment_linked ? 'Accomplishment linked' : 'Not linked to Accomplishment' }}
+                                        </span>
                                     </div>
                                 </td>
                                 <td class="max-w-56 truncate text-muted-foreground" :title="u.office ?? ''">{{ u.office ?? '—' }}</td>

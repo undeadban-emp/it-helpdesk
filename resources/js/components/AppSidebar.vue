@@ -9,10 +9,12 @@ import {
     Briefcase,
     CalendarDays,
     ClipboardList,
+    History,
     LayoutGrid,
     ListChecks,
     PlusCircle,
     Smartphone,
+    Tags,
     Ticket,
     UserPlus,
     Users,
@@ -53,6 +55,8 @@ const adminItems = computed<NavItem[]>(() => [
     ...(auth.value.is_admin
         ? [
               { title: 'Users', href: '/admin/users', icon: Users },
+              { title: 'Categories', href: '/admin/categories', icon: Tags },
+              { title: 'Audit Log', href: '/admin/audit-logs', icon: History },
               { title: 'Android App', href: '/admin/app-releases', icon: Smartphone },
           ]
         : []),

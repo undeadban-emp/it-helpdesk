@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CategorySync;
 use App\Enums\PersonnelRequestStatus;
 use App\Http\Requests\StorePersonnelRequest;
 use App\Models\PersonnelRequest;
@@ -31,7 +32,7 @@ class PersonnelRequestController extends Controller
 
         $requests = PersonnelRequest::query()
             ->inTab($tab, $user)
-            ->with(['requester:id,name', 'personnel:id'])
+            ->with(['requester:id,name', 'personnel:id', 'category:id,name'])
             ->when($q, fn ($query) => $query->where(fn ($w) => $w
                 ->where('request_no', 'like', "%{$q}%")
                 ->orWhere('title', 'like', "%{$q}%")
@@ -47,8 +48,11 @@ class PersonnelRequestController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request, CategorySync $categories): Response
     {
+        // Event types come from Accomplishment (is_online = 2); refresh at most every 10 minutes.
+        $categories->syncIfStale();
+
         return Inertia::render('personnel/Create', [
             'offices' => $this->offices->all(),
             'options' => PersonnelRequestOptions::all(),

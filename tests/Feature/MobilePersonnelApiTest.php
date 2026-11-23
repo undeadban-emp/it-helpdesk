@@ -15,6 +15,8 @@ class MobilePersonnelApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $eventTypeId;
+
     private User $requester;
 
     private User $dispatcher;
@@ -22,6 +24,7 @@ class MobilePersonnelApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->eventTypeId = $this->eventType();
         Notification::fake();
         Storage::fake('local');
         $this->requester = User::factory()->create(['office_code' => '10062']);
@@ -34,7 +37,7 @@ class MobilePersonnelApiTest extends TestCase
         $this->postJson(route('api.mobile.personnel.store'), array_merge([
             'office_code' => '10062',
             'title' => 'Training on eNGAS',
-            'event_type' => 'training',
+            'event_type' => $this->eventTypeId,
             'venue' => 'ICT Lab',
             'starts_at' => now()->addDays(2)->setTime(9, 0)->format('Y-m-d\TH:i'),
             'ends_at' => now()->addDays(2)->setTime(16, 0)->format('Y-m-d\TH:i'),
@@ -61,7 +64,7 @@ class MobilePersonnelApiTest extends TestCase
         $this->post(route('api.mobile.personnel.store'), [
             'office_code' => '10062',
             'title' => 'Seminar',
-            'event_type' => 'seminar',
+            'event_type' => $this->eventTypeId,
             'venue' => 'Hall',
             'starts_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
             'ends_at' => now()->addDays(2)->addHours(2)->format('Y-m-d\TH:i'),

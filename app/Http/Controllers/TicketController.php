@@ -6,6 +6,7 @@ use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Http\Requests\StoreTicketRequest;
 use App\Models\Category;
+use App\Services\CategorySync;
 use App\Services\TicketWorkflow;
 use App\Support\TicketNotifier;
 use App\Models\Ticket;
@@ -62,11 +63,14 @@ class TicketController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request, CategorySync $categories): Response
     {
+        // Categories come from Accomplishment (is_online = 1); refresh them at most every 10 minutes.
+        $categories->syncIfStale();
+
         return Inertia::render('tickets/Create', [
             'offices' => $this->offices->all(),
-            'categories' => Category::active()->get(['id', 'name', 'description', 'default_priority']),
+            'categories' => Category::active()->forTickets()->get(['id', 'name', 'description', 'default_priority']),
             'priorities' => TicketPriority::options(),
             'defaults' => [
                 'office_code' => $request->user()->office_code,
@@ -133,6 +137,10 @@ class TicketController extends Controller
                 'backjob' => $user->can('backjob', $ticket),
             ],
             'technicians' => $user->can('assign', $ticket) ? $this->assignableTechnicians() : [],
+            // IT staff: is it recorded in the Accomplishment system? (written when resolved)
+            'accomplishment' => $user->isStaff()
+                ? ['id' => $ticket->accomplishment_id, 'error' => $ticket->accomplishment_error]
+                : null,
         ]);
     }
 

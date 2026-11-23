@@ -169,6 +169,32 @@ class MobileApiTest extends TestCase
         }
     }
 
+    public function test_home_shows_role_based_stats_and_lists(): void
+    {
+        $ticket = $this->fileTicket();
+
+        Sanctum::actingAs($this->requester);
+        $this->getJson(route('api.mobile.home'))->assertOk()
+            ->assertJsonPath('stats.0.key', 'open')->assertJsonPath('stats.0.value', 1)
+            ->assertJsonPath('list_title', 'My recent tickets')
+            ->assertJsonPath('tickets.0.ticket_no', $ticket->ticket_no)
+            ->assertJsonPath('pool_count', null);
+
+        $tech = User::factory()->technician()->create();
+        Sanctum::actingAs($tech);
+        $this->getJson(route('api.mobile.home'))->assertOk()
+            ->assertJsonPath('stats.1.key', 'pool')->assertJsonPath('stats.1.value', 1)
+            ->assertJsonPath('list_title', 'My active jobs')
+            ->assertJsonCount(0, 'tickets');
+
+        Sanctum::actingAs(User::factory()->dispatcher()->create());
+        $this->getJson(route('api.mobile.home'))->assertOk()
+            ->assertJsonPath('stats.0.key', 'pool')
+            ->assertJsonPath('list_title', 'Needs a technician')
+            ->assertJsonPath('tickets.0.ticket_no', $ticket->ticket_no)
+            ->assertJsonStructure(['upcoming']);
+    }
+
     public function test_requester_cannot_use_technician_endpoints(): void
     {
         $ticket = $this->fileTicket();

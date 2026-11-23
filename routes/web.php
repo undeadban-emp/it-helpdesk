@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AppReleaseController;
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
@@ -69,6 +71,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('can:manage-users')->prefix('admin')->name('admin.')->group(function () {
         Route::resource('users', UserController::class)->except('show');
+
+        // Ticket categories, stored in the Accomplishment database (ITU-SERVER). Never deleted.
+        Route::resource('categories', CategoryController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::patch('categories/{category}/show', [CategoryController::class, 'showIn'])->name('categories.show-in');
+
+        // Read-only audit trail.
+        Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
 
         Route::resource('app-releases', AppReleaseController::class)->only(['index', 'store', 'destroy']);

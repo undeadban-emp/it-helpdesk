@@ -66,6 +66,8 @@ const props = defineProps<{
         backjob: boolean;
     };
     technicians: { id: number; name: string; role: string; open_tickets: number; limit: number }[];
+    /** IT staff only: whether this ticket is recorded in the Accomplishment system. */
+    accomplishment: { id: number | null; error: string | null } | null;
 }>();
 
 const page = usePage<SharedData>();
@@ -610,6 +612,14 @@ const describe = (e: TimelineEntry) => {
                     <div class="px-4 py-3">
                         <dt class="text-xs text-muted-foreground">Target fix by</dt>
                         <dd :class="ticket.is_overdue ? 'font-medium text-red-600' : ''">{{ formatDate(ticket.due_at) }}</dd>
+                    </div>
+                    <div v-if="accomplishment" class="px-4 py-3">
+                        <dt class="text-xs text-muted-foreground">Accomplishment</dt>
+                        <dd v-if="accomplishment.id" class="font-medium text-primary">Recorded (#{{ accomplishment.id }})</dd>
+                        <dd v-else-if="accomplishment.error" class="text-amber-700 dark:text-amber-400">
+                            Not yet recorded: {{ accomplishment.error }}
+                        </dd>
+                        <dd v-else class="text-muted-foreground">Recorded when the ticket is resolved</dd>
                     </div>
                 </dl>
 

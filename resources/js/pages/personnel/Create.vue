@@ -25,7 +25,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 const form = useForm({
     office_code: props.defaults.office_code ?? '',
     title: '',
-    event_type: 'seminar',
+    event_type: props.options.event_types[0]?.value ?? '',
     venue: '',
     starts_at: '',
     ends_at: '',
@@ -106,6 +106,9 @@ const submit = () => form.post(route('personnel-requests.store'), { forceFormDat
                             <select id="event_type" v-model="form.event_type" :class="[fieldClass, 'h-10']">
                                 <option v-for="t in options.event_types" :key="t.value" :value="t.value">{{ t.label }}</option>
                             </select>
+                            <p v-if="!options.event_types.length" class="text-xs text-amber-700 dark:text-amber-400">
+                                No event types yet. An admin sets them in Admin → Categories (Show in: Personnel request).
+                            </p>
                             <InputError :message="form.errors.event_type" />
                         </div>
                         <div class="grid gap-2">

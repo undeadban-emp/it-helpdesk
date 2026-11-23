@@ -15,7 +15,8 @@ class TechnicianController extends Controller
     public function jobs(Request $request, OfficeDirectory $offices): Response
     {
         $user = $request->user();
-        $skillIds = $user->skills()->pluck('categories.id');
+        // Skills on hidden categories (e.g. replaced by Accomplishment categories) don't count.
+        $skillIds = $user->skills()->where('categories.is_active', true)->pluck('categories.id');
 
         $present = fn (Ticket $t) => [
             'ticket_no' => $t->ticket_no,

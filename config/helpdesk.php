@@ -12,6 +12,17 @@ return [
      * Sign-up with Employee ID (DTRPayroll.dbo.Employees) + one-time code to the phone on file.
      * driver "preview" shows the code on screen (no SMS yet). Add an SMS driver later.
      */
+    /*
+     * Resolved tickets are recorded in the Accomplishment database (ITU-SERVER,
+     * dbo.accomplishments) for the technician's linked Accomplishment account.
+     * Only tickets resolved on/after `since` (go-live date) are sent: no backfill.
+     */
+    'accomplishment' => [
+        'enabled' => (bool) env('HELPDESK_ACCOMPLISHMENT_ENABLED', true),
+        'since' => env('HELPDESK_ACCOMPLISHMENT_SINCE', '2026-11-23'),
+        'fallback_category' => (int) env('HELPDESK_ACCOMPLISHMENT_FALLBACK_CATEGORY', 16), // "Others"
+    ],
+
     'otp' => [
         'driver' => env('HELPDESK_OTP_DRIVER', 'preview'),
         'length' => 6,

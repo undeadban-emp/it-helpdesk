@@ -26,7 +26,7 @@ class StoreTicketRequest extends FormRequest
     {
         return [
             'office_code' => ['required', 'string', Rule::in(app(OfficeDirectory::class)->codes())],
-            'category_id' => ['required', Rule::exists('categories', 'id')->where('is_active', true)],
+            'category_id' => ['required', Rule::exists('categories', 'id')->where('is_active', true)->where('kind', 'ticket')],
             'subject' => ['required', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:5000'],
             'priority' => ['required', Rule::enum(TicketPriority::class)],

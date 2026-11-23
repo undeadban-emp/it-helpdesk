@@ -20,6 +20,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         $this->fakeDtrPayroll();
+        $this->fakeAccomplishment();
     }
 
     /**
@@ -57,6 +58,82 @@ abstract class TestCase extends BaseTestCase
             $table->string('Email', 255)->nullable();
             $table->boolean('isActive')->nullable();
         });
+    }
+
+    /**
+     * Stand-in for Accomplishment.dbo.categories on ITU-SERVER (in-memory sqlite).
+     */
+    private function fakeAccomplishment(): void
+    {
+        config(['database.connections.accomplishment' => [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+            'foreign_key_constraints' => false,
+        ]]);
+        DB::purge('accomplishment');
+
+        Schema::connection('accomplishment')->create('categories', function (Blueprint $table) {
+            $table->id(); // identity on ITU-SERVER too
+            $table->string('description');
+            $table->string('remarks')->default('Discharged');
+            $table->timestamps();
+            $table->integer('is_online')->nullable();
+        });
+
+        Schema::connection('accomplishment')->create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('firstname');
+            $table->string('middlename')->default('');
+            $table->string('lastname');
+            $table->string('username');
+            $table->string('position')->default('');
+            $table->string('email')->default('');
+            $table->string('password')->default('x');
+            $table->timestamps();
+        });
+
+        Schema::connection('accomplishment')->create('accomplishments', function (Blueprint $table) {
+            $table->id();
+            $table->integer('user_id');
+            $table->string('control_no');
+            $table->string('office');
+            $table->dateTime('request_date');
+            $table->dateTime('date_acted');
+            $table->dateTime('date_completed');
+            $table->string('problem', 255);
+            $table->string('solution', 255);
+            $table->string('requested_by');
+            $table->string('approved_by');
+            $table->timestamps();
+            $table->integer('category')->nullable();
+        });
+    }
+
+    /**
+     * A "Type of event" choice: an Accomplishment category with is_online = 2, synced into the helpdesk.
+     * Returns the helpdesk category id as sent by the form.
+     */
+    protected function eventType(string $name = 'Seminar Support', int $accomplishmentId = 40080): string
+    {
+        $this->accomplishmentCategory($accomplishmentId, $name, 2);
+        app(\App\Services\CategorySync::class)->sync();
+
+        return (string) \App\Models\Category::where('accomplishment_id', $accomplishmentId)->value('id');
+    }
+
+    /** Add an Accomplishment user (IT staff account in the Accomplishment system). */
+    protected function accomplishmentUser(string $first, string $last, string $username): int
+    {
+        return (int) DB::connection('accomplishment')->table('users')->insertGetId([
+            'firstname' => $first, 'lastname' => $last, 'username' => $username, 'position' => 'Computer Programmer',
+        ]);
+    }
+
+    /** Add an Accomplishment category for category-sync tests. */
+    protected function accomplishmentCategory(int $id, string $description, ?int $isOnline = 1): void
+    {
+        DB::connection('accomplishment')->table('categories')->insert(['id' => $id, 'description' => $description, 'is_online' => $isOnline]);
     }
 
     /** Add a payroll employee for sign-up tests. */

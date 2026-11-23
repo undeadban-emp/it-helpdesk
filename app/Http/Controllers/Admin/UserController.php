@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Models\AccomplishmentUser;
 use App\Models\Category;
 use App\Models\Ticket;
 use App\Models\TicketUpdate;
@@ -16,6 +17,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /** Admin-only user management (create, edit, reset password, delete). */
 class UserController extends Controller
@@ -44,6 +46,7 @@ class UserController extends Controller
                 'role' => ['value' => $u->role->value, 'label' => $u->role->label()],
                 'office' => $offices->name($u->office_code),
                 'open_tickets' => $u->open_tickets_count,
+                'accomplishment_linked' => $u->accomplishment_user_id !== null,
             ]);
 
         return Inertia::render('admin/Users', [
@@ -140,12 +143,45 @@ class UserController extends Controller
                 'office_code' => $user->office_code,
                 'max_active_tickets' => $user->max_active_tickets,
                 'skills' => $user->skills()->pluck('categories.id'),
+                'accomplishment_user_id' => $user->accomplishment_user_id,
                 'is_self' => $user->is(request()->user()),
             ] : null,
             'roles' => Role::options(),
             'offices' => $offices->all(),
-            'categories' => Category::active()->get(['id', 'name']),
+            'categories' => Category::active()->forTickets()->get(['id', 'name']),
+            ...$this->accomplishmentAccounts($user),
         ];
+    }
+
+    /**
+     * Accomplishment accounts for the "Accomplishment account" dropdown, plus a suggested match
+     * (same username, or same first + last name). Empty if ITU-SERVER can't be reached.
+     */
+    private function accomplishmentAccounts(?User $user): array
+    {
+        try {
+            $options = AccomplishmentUser::options();
+        } catch (Throwable) {
+            return ['accomplishmentUsers' => [], 'accomplishmentSuggested' => null, 'accomplishmentOffline' => true];
+        }
+
+        $taken = User::whereNotNull('accomplishment_user_id')->when($user, fn ($q) => $q->whereKeyNot($user->id))
+            ->pluck('accomplishment_user_id')->map(fn ($id) => (int) $id)->all();
+        $options = array_values(array_filter($options, fn ($o) => ! in_array($o['value'], $taken, true)));
+
+        $suggested = null;
+        if ($user && ! $user->accomplishment_user_id) {
+            $norm = fn (string $v) => mb_strtolower(trim($v));
+            $match = collect($options)->first(fn ($o) => $norm($o['username']) === $norm($user->username))
+                ?? collect($options)->first(function ($o) use ($user, $norm) {
+                    $parts = explode(' ', $norm($user->name));
+
+                    return str_starts_with($norm($o['label']), $parts[0] ?? '') && str_contains($norm($o['label']), end($parts) ?: '');
+                });
+            $suggested = $match['value'] ?? null;
+        }
+
+        return ['accomplishmentUsers' => $options, 'accomplishmentSuggested' => $suggested, 'accomplishmentOffline' => false];
     }
 
     private function validated(Request $request, OfficeDirectory $offices, ?User $user): array
@@ -166,9 +202,27 @@ class UserController extends Controller
             'office_code' => [Rule::requiredIf($request->input('role') === Role::Requester->value), 'nullable', Rule::in($offices->codes())],
             'max_active_tickets' => ['nullable', 'integer', 'min:1', 'max:20'],
             'skills' => ['nullable', 'array'],
-            'skills.*' => ['integer', Rule::exists('categories', 'id')],
+            'skills.*' => ['integer', Rule::exists('categories', 'id')->where('kind', 'ticket')],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::defaults()],
+            // Accomplishment account (ITU-SERVER). One helpdesk account per Accomplishment user.
+            'accomplishment_user_id' => [
+                'nullable', 'integer',
+                Rule::unique('users', 'accomplishment_user_id')->ignore($user?->id),
+                function (string $attr, mixed $value, \Closure $fail) use ($user) {
+                    if ($value === null || (int) $value === (int) $user?->accomplishment_user_id) {
+                        return;
+                    }
+                    try {
+                        if (! AccomplishmentUser::query()->whereKey($value)->exists()) {
+                            $fail('Choose an account from the list.');
+                        }
+                    } catch (Throwable) {
+                        $fail('The Accomplishment database can\'t be reached right now. Try again later.');
+                    }
+                },
+            ],
         ], [
+            'accomplishment_user_id.unique' => 'That Accomplishment account is already linked to another helpdesk user.',
             'username.regex' => 'Use only lowercase letters, numbers, dot, dash or underscore (no spaces).',
             'username.unique' => 'That username is already taken.',
             'office_code.required' => 'Office staff must have an office.',
@@ -186,6 +240,8 @@ class UserController extends Controller
             'office_code' => $data['office_code'],
         ]);
         $user->role = Role::from($data['role']);
+        // Only IT staff do work that is recorded in Accomplishment.
+        $user->accomplishment_user_id = $user->role->isStaff() && ! empty($data['accomplishment_user_id']) ? (int) $data['accomplishment_user_id'] : null;
         $user->max_active_tickets = $data['max_active_tickets'] ?? $user->max_active_tickets ?? 3;
         if (! empty($data['password'])) {
             $user->password = $data['password']; // hashed by the model cast

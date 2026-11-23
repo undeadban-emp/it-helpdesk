@@ -28,8 +28,13 @@ class PersonnelRequestWorkflow
     public function create(User $user, array $data, ?UploadedFile $memo = null): PersonnelRequest
     {
         $request = DB::transaction(function () use ($user, $data, $memo) {
+            // "Type of event" is always saved as a category (an old key like "seminar" maps to its built-in category).
+            $categoryId = \App\Support\PersonnelRequestOptions::eventCategoryId((string) ($data['event_type'] ?? ''));
+
             $request = PersonnelRequest::create([
                 ...collect($data)->except('memo')->all(),
+                'category_id' => $categoryId,
+                'event_type' => null,
                 'roles_needed' => array_values($data['roles_needed'] ?? []),
                 'equipment' => array_values($data['equipment'] ?? []),
                 'requester_id' => $user->id,
@@ -117,6 +122,9 @@ class PersonnelRequestWorkflow
     {
         $request->changeStatus(S::Completed, $by, $note);
         $this->send($this->otherSide($request, $by), new PersonnelRequestUpdated($request, $by, 'completed', $note), $by);
+
+        // Record it in Accomplishment for each assigned person (never throws; retried if it fails).
+        app(AccomplishmentPublisher::class)->publishRequest($request->fresh());
     }
 
     public function cancel(PersonnelRequest $request, User $by, ?string $note): void

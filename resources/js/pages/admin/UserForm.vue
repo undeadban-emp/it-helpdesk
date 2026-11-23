@@ -20,6 +20,7 @@ interface EditableUser {
     office_code: string | null;
     max_active_tickets: number;
     skills: number[];
+    accomplishment_user_id: number | null;
     is_self: boolean;
 }
 
@@ -28,6 +29,9 @@ const props = defineProps<{
     roles: Option[];
     offices: Office[];
     categories: { id: number; name: string }[];
+    accomplishmentUsers: { value: number; label: string; username: string }[];
+    accomplishmentSuggested: number | null;
+    accomplishmentOffline: boolean;
 }>();
 
 const editing = computed(() => props.user !== null);
@@ -46,6 +50,7 @@ const form = useForm({
     office_code: props.user?.office_code ?? '',
     max_active_tickets: props.user?.max_active_tickets ?? 3,
     skills: [...(props.user?.skills ?? [])] as number[],
+    accomplishment_user_id: (props.user?.accomplishment_user_id ?? props.accomplishmentSuggested ?? '') as number | '',
     password: '',
     password_confirmation: '',
 });
@@ -143,8 +148,29 @@ const submit = () => {
                             <p class="text-xs text-muted-foreground">How many tickets they can hold at once.</p>
                             <InputError :message="form.errors.max_active_tickets" />
                         </div>
+                        <div class="grid gap-2 md:max-w-lg">
+                            <Label for="accomplishment_user_id">Accomplishment account</Label>
+                            <select
+                                id="accomplishment_user_id"
+                                v-model="form.accomplishment_user_id"
+                                :disabled="accomplishmentOffline"
+                                :class="[fieldClass, 'h-10']"
+                                aria-describedby="accomplishment-help"
+                            >
+                                <option value="">— not linked —</option>
+                                <option v-for="a in accomplishmentUsers" :key="a.value" :value="a.value">{{ a.label }} (@{{ a.username }})</option>
+                            </select>
+                            <p id="accomplishment-help" class="text-xs text-muted-foreground">
+                                <template v-if="accomplishmentOffline">The Accomplishment database (ITU-SERVER) can't be reached right now.</template>
+                                <template v-else-if="!user?.accomplishment_user_id && accomplishmentSuggested">
+                                    Suggested match pre-selected. Resolved tickets are recorded in Accomplishment for this account.
+                                </template>
+                                <template v-else>Resolved tickets are recorded in Accomplishment for this account.</template>
+                            </p>
+                            <InputError :message="form.errors.accomplishment_user_id" />
+                        </div>
                         <fieldset class="grid gap-2">
-                            <legend class="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">
+                            <legend class="text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">
                                 Skills <span class="font-normal text-muted-foreground">(categories shown in their job pool)</span>
                             </legend>
                             <div class="grid gap-2 sm:grid-cols-2">

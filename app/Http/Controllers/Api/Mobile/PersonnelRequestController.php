@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Mobile;
 
+use App\Services\CategorySync;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\PersonnelRequestActionController;
 use App\Http\Requests\StorePersonnelRequest;
@@ -30,7 +31,7 @@ class PersonnelRequestController extends Controller
 
         $page = PersonnelRequest::query()
             ->inTab($tab, $user)
-            ->with(['requester:id,name', 'personnel:id'])
+            ->with(['requester:id,name', 'personnel:id', 'category:id,name'])
             ->when($q, fn ($query) => $query->where(fn ($w) => $w
                 ->where('request_no', 'like', "%{$q}%")
                 ->orWhere('title', 'like', "%{$q}%")
@@ -47,9 +48,11 @@ class PersonnelRequestController extends Controller
         ]);
     }
 
-    public function options(Request $request, OfficeDirectory $offices): JsonResponse
+    public function options(Request $request, OfficeDirectory $offices, CategorySync $categories): JsonResponse
     {
         $user = $request->user();
+        // Event types come from Accomplishment (is_online = 2); refresh at most every 10 minutes.
+        $categories->syncIfStale();
 
         return response()->json([
             ...PersonnelRequestOptions::all(),

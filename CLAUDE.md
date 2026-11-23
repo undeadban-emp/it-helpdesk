@@ -56,6 +56,7 @@ php artisan helpdesk:make-admin {username}
   - buttons: `ui/button` (primary = green gradient with glow)
   - don't put `text-sidebar-foreground` on wrappers: the sidebar is dark, so page text would turn light grey
 - **Sidebar:** `resources/js/components/AppSidebar.vue`. Admin links go in `dispatchNavItems` under `auth.is_admin`.
+- **Audit log:** add `use Auditable;` to any model whose create/update/delete must be traced; add the class to `AuditLog::TYPES` for a readable name. Rows live in `audit_logs` (helpdesk DB) even for records in other databases. Currently audited: `AccomplishmentCategory`, `AccomplishmentRecord`, `User`. Other modules are not audited yet.
 - **Migrations** are named `2026_11_17_0000NN_*.php`.
 
 ## Features
@@ -68,6 +69,11 @@ php artisan helpdesk:make-admin {username}
 | Ticket Board (dispatch): tickets + who took them, staff workload | `TicketBoardController` (`/dispatch/board`, tabs active/unassigned/acknowledged/on_hold/resolved_today, `?tech=`) | `dispatch/TicketBoard` |
 | Reports and CSV export | `ReportController` | `reports/Index` |
 | Users | `Admin/UserController` | `admin/Users`, `admin/UserForm` |
+| Ticket categories from Accomplishment (ITU-SERVER `Accomplishment.dbo.categories`, `is_online = 1`) copied into `categories` (`accomplishment_id`). Runs on New Ticket / app meta (every 10 min at most) and `php artisan helpdesk:sync-categories` (scheduled every 15 min). While any are online, the helpdesk's own categories are hidden; never deleted. Skills on hidden categories are ignored. | `App\Services\CategorySync`, `AccomplishmentCategory` (connection `accomplishment`, env `ACCOMPLISHMENT_DB_*`) | `tickets/Create` |
+| Admin → Categories: add/edit rows **directly in Accomplishment.dbo.categories** (description, remarks Discharged/Resolved, Show in helpdesk = `is_online`), quick on/off toggle; never deleted; syncs New Ticket right away | `Admin/CategoryController`, `Store/UpdateCategoryRequest`, `AccomplishmentCategoryPolicy` (admin only) | `admin/Categories`, `admin/CategoryForm` |
+| **Resolved tickets → Accomplishment** (`Accomplishment.dbo.accomplishments`): on resolve (web + mobile, `TicketWorkflow::resolve`) a row is inserted for the technician's linked Accomplishment account. Mapping: user_id = `users.accomplishment_user_id`, control_no = ticket no., office = office short name, request/acted/completed = created/accepted/resolved, problem = findings (≤255), solution (≤255), requested_by = requester, approved_by = '', category = category's `accomplishment_id` or 16. Stores `tickets.accomplishment_id` / `accomplishment_error`; never throws; retried by `helpdesk:push-accomplishments` (every 15 min). Only tickets resolved on/after `helpdesk.accomplishment.since` (no backfill). Link accounts in Admin → Users or `helpdesk:link-accomplishment-users [--dry-run]`. | `AccomplishmentPublisher`, `AccomplishmentRecord`, `AccomplishmentUser` (read-only, safe columns) | `tickets/Show` (staff status), `admin/UserForm` |
+| **Personnel request event types from Accomplishment**: `categories.is_online` 1 = New Ticket, **2 = personnel request "Type of event"**, 0/NULL = not shown. Synced into `categories` with `kind` (`ticket`/`event`); ticket side uses `Category::forTickets()`, requests use `forEvents()` (`PersonnelRequestOptions::eventTypes()`, value = category id). **"Type of event" is always saved as `personnel_requests.category_id`**: choices come **only** from Accomplishment categories with is_online = 2 (empty until an admin sets some in Admin → Categories). The old built-in types (Seminar, Meeting, …) exist only as hidden event categories (`categories.code`, migration `2026_11_23_000005`) so old requests keep a category; they are never offered or accepted again. Tests use the `eventType()` helper in `tests/TestCase.php`. Label via `eventTypeLabel()`. **Completed requests → Accomplishment**: one row per assigned person (`publishRequest`, pivot `accomplishment_id`/`accomplishment_error`), problem = "<event type>: <title>", approved_by = approver. Admin → Categories uses a "Show in" select (route `admin.categories.show-in`). | `CategorySync`, `AccomplishmentPublisher::publishRequest`, `Admin/CategoryController` | `personnel/Create`, `personnel/Show`, `admin/Categories`, `admin/CategoryForm` |
+| Audit log (append-only, admin read-only page) | `AuditLog::record()`, trait `App\Models\Concerns\Auditable` (`$auditExclude`, `auditLabel()`), `AuditLogPolicy`, `Admin/AuditLogController` | `admin/AuditLogs` |
 | Sign-up with Employee ID + OTP | `Auth/EmployeeSignupController`, `EmployeeSignup` | `auth/Signup` |
 | Android APK releases | `Admin/AppReleaseController`, `Api/AppVersionController` | `admin/AppReleases` |
 | Notifications | `NotificationController`, `app/Notifications` | header bell |
@@ -173,13 +179,15 @@ Offices request IT personnel to assist at events (seminars, meetings, trainings)
 
 | User | Tabs |
 |---|---|
-| Office staff (`is_staff=false`) | My Tickets · Requests · Alerts · Profile |
-| Technician | My Jobs · Tickets · Requests · Alerts · Profile |
-| Dispatcher, admin | Tickets · Requests · Alerts · Profile (no My Jobs; they assign, they don't take tickets) |
+| Everyone | Home · Tickets (office staff: My Tickets) · Requests · Alerts · Profile |
+
+**Home** (`home_screen.dart`, data from `GET /api/mobile/home` → `Api/Mobile/HomeController`): greeting, ticket search, three role-based stat cards, a banner, then a ticket list and upcoming events. Technicians also see the open pool with Accept buttons there (there is no separate My Jobs tab any more). Signed-out users start on `welcome_screen.dart`, then `login_screen.dart`.
+
+**Layout widgets** live in `widgets/ui.dart` (`StatCard`, `SectionHeader`, `AppListRow`, `FilterPills`, `SegmentedToggle`, `CircleAction`, `InfoRow`, `GroupCard`, `InitialsAvatar`, `SupportIllustration`); `TicketRow` is in `widgets/common.dart`.
 
 The Requests tab covers personnel requests: `requests_screen`, `new_request_screen`, and `request_detail_screen` (which has the assign bottom sheet with conflict warnings).
 
-**Server URL:** set in `mobile/lib/config.dart` (`kBaseUrl`), or override at build time with `--dart-define=API_BASE_URL=...`. Phones can't resolve `it-helpdesk.test`, so use the LAN IP or the real domain.
+**Server URL:** `mobile/lib/config.dart` (`kBaseUrl`) defaults to the live server `https://ithelpdesk.surigaodelsur.ph`. For LAN testing build with `--dart-define=API_BASE_URL=http://10.25.1.72:8000` (phones can't resolve `it-helpdesk.test`). The live server must run the same backend version as the app (e.g. `/api/mobile/home`).
 
 **Code layout** (`mobile/lib`):
 - `api/api_client.dart`: HTTP client with bearer token and Laravel 422 field errors
@@ -243,3 +251,63 @@ The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is sig
 3. Download `download_url`, verify the `sha256`, and install through a `FileProvider` (requires the `REQUEST_INSTALL_PACKAGES` permission).
 
 **Tests:** `tests/Feature/Admin/AppReleaseTest.php`.
+
+
+<!-- govbot-studio -->
+# Gov Project Orchestrator
+
+This repo builds a government (LGU) web system with Laravel + Vue (Inertia). You are the **orchestrator**.
+You do not write feature code yourself: you split work and delegate to the subagents in `.claude/agents/`.
+
+## Pipeline (follow in order)
+
+1. `requirements-analyst` -> `docs/handoff/01-requirements.md`
+2. `architect` -> `docs/handoff/02-architecture.md` (ERD, roles, routes, API)
+3. `ui-ux-designer` -> `docs/handoff/03-design.md` (flows, screens, components)
+4. **STOP: ask the human to approve 01, 02 and 03.** Do not continue without approval.
+5. `backend-dev` and `frontend-dev` -> build against the approved documents
+6. `qa-tester` -> tests and `docs/handoff/04-qa.md`. If tests fail, send the bugs back to the dev bots and re-test.
+7. `security-reviewer` and `compliance-reviewer` (can run in parallel) -> `05-security.md`, `06-compliance.md`. Send Critical/High findings back to the dev bots, then re-review.
+8. `docs-writer` -> README, user manual, admin guide, handover; index in `07-docs.md`
+9. `devops` -> CI, deployment config, backup plan in `08-devops.md` (prepare only, never deploy)
+10. **STOP: human sign-off.** Summarize open issues. Never deploy; the human does that.
+
+## Team
+
+| Bot | Role |
+|---|---|
+| requirements-analyst | needs -> user stories |
+| architect | database, roles, routes |
+| ui-ux-designer | flows, screens, accessibility |
+| backend-dev | Laravel code |
+| frontend-dev | Vue/Inertia code |
+| qa-tester | automated tests |
+| security-reviewer | read-only security review |
+| compliance-reviewer | read-only privacy/accessibility checklist |
+| docs-writer | manuals and handover |
+| devops | CI/CD, hosting, backups (prepare only) |
+
+## Hard rules
+
+- Never use real citizen data. Seeders and tests use fake data only.
+- Never commit secrets. Use `.env`; keep `.env.example` current.
+- Every create/update/delete on records must be written to the audit log.
+- Roles are enforced server-side (policies/gates), never only in the UI.
+- Each agent reads the previous handoff file and writes its own; no hidden context.
+- If a requirement is unclear, ask the human. Do not guess about legal or data-privacy matters.
+- Local dev stack: Laragon + VS Code. Use the project's existing conventions.
+
+## Skills
+
+Reusable procedures live in `.claude/skills/`. Bots load them with the Skill tool. Do not duplicate their content in answers; follow them.
+
+| Skill | Use for |
+|---|---|
+| gov-crud-module | building any record type end to end |
+| audit-logging | who-changed-what trail |
+| gov-workflow-status | requests, permits, applications with statuses |
+| accessible-gov-forms | citizen-facing screens (WCAG 2.1 AA) |
+| personal-data-handling | storing, showing and exporting personal data |
+| deployment-checklist | go-live preparation (prepare only) |
+
+To add a new skill, create `.claude/skills/<name>/SKILL.md` with `name` and `description` in the frontmatter, and list it here.

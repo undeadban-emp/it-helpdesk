@@ -27,7 +27,11 @@ class StorePersonnelRequest extends FormRequest
         return [
             'office_code' => ['required', 'string', Rule::in(app(OfficeDirectory::class)->codes())],
             'title' => ['required', 'string', 'max:150'],
-            'event_type' => ['required', Rule::in(array_keys(PersonnelRequestOptions::EVENT_TYPES))],
+            'event_type' => ['required', 'string', function (string $attr, mixed $value, \Closure $fail) {
+                if (PersonnelRequestOptions::eventCategoryId((string) $value) === null) {
+                    $fail('Choose the type of event.');
+                }
+            }],
             'venue' => ['required', 'string', 'max:200'],
             'starts_at' => ['required', 'date', 'after:now'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
@@ -50,6 +54,8 @@ class StorePersonnelRequest extends FormRequest
             'office_code.required' => $this->user()?->isStaff()
                 ? 'Please choose an office.'
                 : 'Your account has no office yet. Please ask the IT office to set it.',
+            'event_type.in' => 'Choose the type of event.',
+            'event_type.required' => 'Choose the type of event.',
             'office_code.in' => $this->user()?->isStaff()
                 ? 'Please choose an office from the list.'
                 : 'Your account office is not valid. Please ask the IT office to fix it.',

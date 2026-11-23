@@ -5,6 +5,7 @@ namespace App\Support;
 /** Choices shown on the personnel request form (web + app). Keys are stored; labels are shown. */
 class PersonnelRequestOptions
 {
+    /** Old fixed keys: now built-in event categories (categories.code). Kept for labels of old data. */
     public const EVENT_TYPES = [
         'seminar' => 'Seminar',
         'meeting' => 'Meeting',
@@ -53,10 +54,37 @@ class PersonnelRequestOptions
         return array_map(fn ($k, $v) => ['value' => $k, 'label' => $v], array_keys($map), $map);
     }
 
+    /**
+     * "Type of event" choices: Accomplishment categories with is_online = 2 (value = helpdesk category id).
+     * Empty until an admin sets categories to "Personnel request" in Admin → Categories.
+     */
+    public static function eventTypes(): array
+    {
+        return \App\Models\Category::active()->forEvents()->get(['id', 'name'])
+            ->map(fn ($c) => ['value' => (string) $c->id, 'label' => $c->name])->values()->all();
+    }
+
+    /**
+     * Category id for a submitted "Type of event": a category id, or an old key such as "seminar"
+     * (sent by older app versions) mapped to its built-in category. Null when not a valid choice.
+     */
+    public static function eventCategoryId(?string $value): ?int
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        $query = \App\Models\Category::active()->forEvents();
+
+        return ctype_digit($value)
+            ? $query->whereKey((int) $value)->value('id')
+            : $query->where('code', $value)->value('id');
+    }
+
     public static function all(): array
     {
         return [
-            'event_types' => self::asOptions(self::EVENT_TYPES),
+            'event_types' => self::eventTypes(),
             'roles' => self::asOptions(self::ROLES),
             'equipment' => self::asOptions(self::EQUIPMENT),
         ];
