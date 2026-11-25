@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { fieldClass, type Office, type Option } from '@/lib/helpdesk';
 import { type BreadcrumbItem } from '@/types';
+import { showFormProblems, showServerErrors, type FormProblem } from '@/lib/alerts';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ImagePlus, LoaderCircle, Lock, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref } from 'vue';
@@ -78,7 +79,27 @@ const onStartChange = () => {
 
 const listError = (key: string) => Object.entries(form.errors).find(([k]) => k.startsWith(key))?.[1];
 
-const submit = () => form.post(route('personnel-requests.store'), { forceFormData: true });
+/** Check the required fields first; a SweetAlert lists what is missing and the fields turn red. */
+const submit = () => {
+    const missing: FormProblem[] = [
+        ...(!form.title.trim() ? [{ id: 'title', message: 'Enter the event title.' }] : []),
+        ...(!form.event_type ? [{ id: 'event_type', message: 'Choose the type of event.' }] : []),
+        ...(!form.office_code ? [{ id: 'office_code', message: 'Choose the requesting office.' }] : []),
+        ...(!form.venue.trim() ? [{ id: 'venue', message: 'Enter the venue.' }] : []),
+        ...(!form.starts_at ? [{ id: 'starts_at', message: 'Choose when the event starts.' }] : []),
+        ...(!form.ends_at ? [{ id: 'ends_at', message: 'Choose when the event ends.' }] : []),
+        ...(form.starts_at && form.ends_at && form.ends_at <= form.starts_at
+            ? [{ id: 'ends_at', message: 'The end must be after the start.' }]
+            : []),
+    ];
+    form.clearErrors();
+    if (missing.length) {
+        missing.forEach((m) => form.setError(m.id as keyof typeof form.data, m.message));
+        showFormProblems(missing);
+        return;
+    }
+    form.post(route('personnel-requests.store'), { forceFormData: true, onError: (errors) => showServerErrors(errors) });
+};
 </script>
 
 <template>
@@ -91,7 +112,7 @@ const submit = () => form.post(route('personnel-requests.store'), { forceFormDat
                 Tell IT about your event. A dispatcher will review the request and assign personnel. Please submit at least a few days ahead.
             </p>
 
-            <form class="grid gap-6" @submit.prevent="submit">
+            <form class="grid gap-6" novalidate @submit.prevent="submit">
                 <!-- Event -->
                 <section class="surface-card grid gap-4 p-4 md:p-5">
                     <h2 class="card-title">Event</h2>

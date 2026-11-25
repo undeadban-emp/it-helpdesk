@@ -2,9 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Geist (SIL Open Font License, resources/fonts/geist/OFL.txt). Served with the app, no font CDN. */
+@font-face {
+    font-family: 'Geist';
+    src: url('../fonts/geist/Geist-Variable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
 body,
 html {
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
 /*

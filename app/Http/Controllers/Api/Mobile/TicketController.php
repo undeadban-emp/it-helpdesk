@@ -36,6 +36,11 @@ class TicketController extends Controller
             ->when($status === 'open', fn ($q) => $q->open())
             ->when($status === 'overdue', fn ($q) => $q->open()->where('due_at', '<', now()))
             ->when($status === 'backjob', fn ($q) => $q->whereNotNull('backjob_of_id'))
+            // Home cards for technicians: "My active jobs" and "Done today".
+            ->when($status === 'mine', fn ($q) => $q->where('assigned_tech_id', $request->user()->id)
+                ->where('status', TicketStatus::Acknowledged->value))
+            ->when($status === 'resolved_today', fn ($q) => $q->where('assigned_tech_id', $request->user()->id)
+                ->where('status', TicketStatus::Resolved->value)->whereDate('resolved_at', today()))
             ->when(TicketStatus::tryFrom($status), fn ($q, TicketStatus $s) => $q->where('status', $s->value))
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($w) => $w
                 ->where('ticket_no', 'like', "%{$term}%")

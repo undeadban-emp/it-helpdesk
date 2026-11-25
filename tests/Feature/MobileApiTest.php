@@ -195,6 +195,25 @@ class MobileApiTest extends TestCase
             ->assertJsonStructure(['upcoming']);
     }
 
+    public function test_technician_home_card_filters_show_only_their_own_tickets(): void
+    {
+        $tech = User::factory()->technician()->create();
+        $other = User::factory()->technician()->create();
+        $mine = $this->fileTicket();
+        $theirs = $this->fileTicket();
+        $doneToday = $this->fileTicket();
+        $mine->forceFill(['assigned_tech_id' => $tech->id, 'status' => 'acknowledged'])->save();
+        $theirs->forceFill(['assigned_tech_id' => $other->id, 'status' => 'acknowledged'])->save();
+        $doneToday->forceFill(['assigned_tech_id' => $tech->id, 'status' => 'resolved', 'resolved_at' => now()])->save();
+
+        Sanctum::actingAs($tech);
+        $this->getJson(route('api.mobile.tickets.index', ['status' => 'mine']))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.ticket_no', $mine->ticket_no);
+        $this->getJson(route('api.mobile.tickets.index', ['status' => 'resolved_today']))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.ticket_no', $doneToday->ticket_no);
+        $this->getJson(route('api.mobile.tickets.index', ['status' => 'on_hold']))->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_realtime_settings_and_private_channel_auth(): void
     {
         config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => [

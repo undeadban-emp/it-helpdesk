@@ -47,7 +47,7 @@ php artisan helpdesk:make-admin {username}
 - **Uploads** go on the private `local` disk (`storage/app/private`) and are streamed back through a controller with `Storage::disk('local')->response()/download()`. `storage:link` has not been run, so don't rely on the `public` disk.
 - **Vue forms** use `useForm`. File uploads use `form.post(url, { forceFormData: true })` (see `tickets/Create.vue`, `admin/AppReleases.vue`).
 - **Pages** wrap in `AppLayout` with `breadcrumbs`, and use `ui/button`, `ui/input`, `ui/label` and `InputError`.
-- **Design system** (look based on a Tailwind admin reference): tokens in `resources/css/app.css` (font Plus Jakarta Sans, brand teal-green `#187f65`, canvas `#f7f8f7`, dark sidebar `#14201c`, 5px radius). Use the shared classes instead of ad-hoc styles:
+- **Design system** (look based on a Tailwind admin reference): tokens in `resources/css/app.css` (font Geist, self-hosted in `resources/fonts/geist`, brand teal-green `#187f65`, canvas `#f7f8f7`, dark sidebar `#14201c`, 5px radius). Use the shared classes instead of ad-hoc styles:
   - page title: `<PageHeader title description>` with an `#actions` slot (or `.page-title` / `.page-subtitle`)
   - cards: `.surface-card`; card headings: `.card-title`
   - tables: `<table class="data-table">` inside a `.surface-card`, toolbar (search/filters) at the top, `<Pagination>` in a `border-t p-3.5` footer
@@ -194,7 +194,7 @@ The Requests tab covers personnel requests: `requests_screen`, `new_request_scre
 - `api/helpdesk_api.dart`: one method per endpoint
 - `state/session.dart`: login/restore/logout; the token is kept in secure storage
 - `services/update_checker.dart`: calls `/api/app/version` with the app's build number; if there's an update, opens `download_url` in the browser
-- `theme.dart`: app theme matching the website (Plus Jakarta Sans bundled in `assets/fonts`, OFL; brand `#187f65`, grey-filled inputs, 5px corners, soft `Pill` badges). Use `AppColors` instead of hard-coded colours.
+- `theme.dart`: app theme matching the website (Geist bundled in `assets/fonts`, OFL; brand `#187f65`, grey-filled inputs, 5px corners, soft `Pill` badges). Use `AppColors` instead of hard-coded colours.
 - `screens/*`: login, home_shell (role tabs), jobs, tickets, ticket_detail (actions shown from the `can` flags), new_ticket (with photos), notifications, profile
 
 **Build and test:**

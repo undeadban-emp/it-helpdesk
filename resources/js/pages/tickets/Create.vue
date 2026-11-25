@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SearchSelect from '@/components/SearchSelect.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { fieldClass, type Office, type Option } from '@/lib/helpdesk';
 import { type BreadcrumbItem } from '@/types';
+import { showFormProblems, showServerErrors, type FormProblem } from '@/lib/alerts';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ImagePlus, LoaderCircle, Lock, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -71,7 +73,22 @@ onBeforeUnmount(() => previews.value.forEach((u) => URL.revokeObjectURL(u)));
 
 const attachmentError = computed(() => Object.entries(form.errors).find(([k]) => k.startsWith('attachments'))?.[1]);
 
-const submit = () => form.post(route('tickets.store'), { forceFormData: true });
+/** Check the required fields first; a SweetAlert lists what is missing and the fields turn red. */
+const submit = () => {
+    const missing: FormProblem[] = [
+        ...(!form.office_code ? [{ id: 'office_code', message: 'Choose your office.' }] : []),
+        ...(!form.category_id ? [{ id: 'category_id', message: 'Choose what kind of problem it is.' }] : []),
+        ...(!form.subject.trim() ? [{ id: 'subject', message: 'Enter a short subject.' }] : []),
+        ...(!form.description.trim() ? [{ id: 'description', message: 'Describe the problem.' }] : []),
+    ];
+    form.clearErrors();
+    if (missing.length) {
+        missing.forEach((m) => form.setError(m.id as keyof typeof form.data, m.message));
+        showFormProblems(missing);
+        return;
+    }
+    form.post(route('tickets.store'), { forceFormData: true, onError: (errors) => showServerErrors(errors) });
+};
 </script>
 
 <template>
@@ -82,7 +99,7 @@ const submit = () => form.post(route('tickets.store'), { forceFormData: true });
             <h1 class="page-title">Request IT support</h1>
             <p class="page-subtitle">Describe the problem. IT will be notified right away and you can follow the progress here.</p>
 
-            <form class="surface-card mt-6 grid gap-6 p-4 md:p-6" @submit.prevent="submit">
+            <form class="surface-card mt-6 grid gap-6 p-4 md:p-6" novalidate @submit.prevent="submit">
                 <div class="grid gap-6 md:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="office_code">Office</Label>
@@ -104,10 +121,15 @@ const submit = () => form.post(route('tickets.store'), { forceFormData: true });
 
                     <div class="grid gap-2">
                         <Label for="category_id">What kind of problem?</Label>
-                        <select id="category_id" v-model="form.category_id" required :class="[fieldClass, 'h-10']">
-                            <option value="" disabled>Select category…</option>
-                            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-                        </select>
+                        <SearchSelect
+                            id="category_id"
+                            v-model="form.category_id"
+                            :options="categories.map((c) => ({ value: c.id, label: c.name, hint: c.description }))"
+                            placeholder="Select category…"
+                            search-placeholder="Search problems, e.g. printer, internet…"
+                            empty-text="No matching problem. Try another word."
+                            :invalid="!!form.errors.category_id"
+                        />
                         <p v-if="selectedCategory?.description" class="text-xs text-muted-foreground">{{ selectedCategory.description }}</p>
                         <InputError :message="form.errors.category_id" />
                     </div>
